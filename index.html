@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Gee solar – แก้ไขเอกสาร v2</title>
+<meta name="claude:search" content="Gee solar document editor, version 2. Open a PDF or image form, let AI find the blanks and checkboxes, type the answers in a side panel and have them placed on the document, then download as PDF. Similar to an auto form filler.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun&family=Prompt&family=Kanit&family=Noto+Sans+Thai&family=Noto+Serif+Thai&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1f2328;--mut:#6b7280;--acc:#e8890c;--line:#d9d4c7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--card:#24262b;--ink:#eceff3;--mut:#9aa1ab;--line:#3a3d44}}
+:root[data-theme="dark"]{--bg:#17181b;--card:#24262b;--ink:#eceff3;--mut:#9aa1ab;--line:#3a3d44}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif}
+header{padding:10px 14px;display:flex;align-items:baseline;gap:8px}
+header b{font-size:20px}header b span{color:var(--acc)}header small{color:var(--mut)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-block:1px solid var(--line);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button,select,input,textarea,.lbl{font:inherit;color:var(--ink)}
+.bar button,.bar select,.bar input[type=number],.lbl,.pn button{font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.bar button,.pn button{cursor:pointer}.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.bar input[type=number]{width:62px}.bar input[type=color]{width:38px;height:34px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.sep{width:1px;height:24px;background:var(--line)}
+#app{display:flex;align-items:flex-start}
+#panel{width:340px;flex:none;position:sticky;top:64px;max-height:calc(100vh - 72px);overflow:auto;padding:12px;background:var(--card);border-right:1px solid var(--line)}
+#stage{flex:1;min-width:0;padding:12px 0 60px;display:flex;flex-direction:column;align-items:center;gap:16px;zoom:var(--z,1)}
+@media(max-width:899px){#app{flex-direction:column}#panel{width:100%;position:static;max-height:50vh;border-right:0;border-bottom:1px solid var(--line)}#stage{width:100%}}
+.pn h3{margin:0 0 6px;font-size:16px}.pn p{margin:4px 0 8px;color:var(--mut);font-size:13px}
+.pn button{width:100%;margin:4px 0}
+#free{width:100%;min-height:70px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:vertical}
+#st{font-size:13px;color:var(--mut);min-height:18px;margin:4px 0}
+.f{margin:8px 0;position:relative}.f label{padding-right:26px}.f .x{position:absolute;top:-2px;right:0;width:24px!important;height:24px;margin:0!important;padding:0!important;border:0!important;background:none!important;color:var(--mut);font-size:14px}.f.none{opacity:.45}.hide-none .f.none{display:none}.f label{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
+.f input[type=text]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:15px}
+.f.ck{display:flex;gap:8px;align-items:center}.f.ck input{width:20px;height:20px}.f.ck label{margin:0;color:var(--ink);font-size:15px}
+.page{position:relative;width:800px;background:#fff;box-shadow:0 2px 12px #0003}
+.page canvas{display:block;width:100%}
+.it{position:absolute;outline:1px dashed transparent}
+.it.sel{outline-color:var(--acc)}
+.it.t{padding:2px;line-height:1.3;white-space:pre;min-width:20px;min-height:1.3em;color:#000}
+.it.c{background:#fff;resize:both;overflow:hidden;min-width:20px;min-height:12px}
+.it.c.sel{background:#fffbe8}
+.h{position:absolute;left:-1px;top:-20px;width:22px;height:20px;background:var(--acc);color:#fff;border-radius:5px 5px 0 0;font-size:13px;text-align:center;line-height:20px;cursor:move;display:none;touch-action:none;user-select:none}
+.it.sel .h{display:block}
+</style>
+</head>
+<body>
+<header><b>Gee <span>solar</span></b><small>แก้ไขเอกสาร · v2</small></header>
+<div class="bar">
+  <label class="lbl" style="cursor:pointer">📂 เปิดไฟล์<input id="file" type="file" accept="application/pdf,image/*" hidden></label>
+  <button id="blank">📄 หน้าเปล่า A4</button>
+  <span class="sep"></span>
+  <button id="addT">＋ ข้อความ</button>
+  <button id="addC">▭ ปิดข้อความเดิม</button>
+  <span class="sep"></span>
+  <select id="font"></select>
+  <input id="size" type="number" min="6" max="200" value="16">
+  <button id="bold"><b>B</b></button>
+  <input id="color" type="color" value="#000000">
+  <button id="all" title="ใช้ฟอนต์/ขนาด/สีนี้กับทุกช่องที่ AI กรอก">ใช้กับทุกช่อง</button>
+  <button id="del">🗑</button>
+  <span class="sep"></span>
+  <button id="dl" class="pri">⬇ ดาวน์โหลด PDF</button>
+</div>
+<div id="app">
+  <aside id="panel" class="pn">
+    <h3>กรอกอัตโนมัติด้วย AI</h3>
+    <p>เปิดเอกสารก่อน แล้วกดให้ AI อ่านช่องที่ต้องกรอก</p>
+    <button id="scan" class="pri">🤖 ให้ AI อ่านช่องกรอก</button>
+    <div id="st"></div>
+    <div id="auto" hidden>
+      <p>พิมพ์ข้อมูลรวมๆ ได้เลย แล้วให้ AI แยกใส่ทุกช่อง</p>
+      <textarea id="free" placeholder="เช่น นายสมชาย ใจดี เบอร์ 081-234-5678 อีเมล somchai@mail.com ..."></textarea>
+      <button id="fill">✨ กรอกให้อัตโนมัติ</button>
+    </div>
+    <button id="hideN" hidden>👁 ซ่อนช่องที่ไม่มีข้อมูล</button>
+    <div id="fields"></div>
+  </aside>
+  <main id="stage"><div style="color:var(--mut);padding:40px 16px;text-align:center">เปิดไฟล์ PDF หรือรูปภาพเพื่อเริ่มต้น</div></main>
+</div>
+<script>
+const W=800,S=2,$=id=>document.getElementById(id);
+const FONTS=["TH Sarabun New","Sarabun","Prompt","Kanit","Noto Sans Thai","Noto Serif Thai","Arial","Times New Roman"];
+const stack=f=>`"${f}",Sarabun,sans-serif`;
+$("font").innerHTML=FONTS.map(f=>`<option value="${f}" style="font-family:${stack(f)}">${f}</option>`).join("");
+$("font").value="Sarabun";
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+let pages=[],sel=null,zoom=1,fields=[],sample=null,dls=null;
+const stage=$("stage");
+function fit(){zoom=Math.min(1,((innerWidth>=900?innerWidth-340:innerWidth)-16)/W);stage.style.setProperty("--z",zoom)}
+addEventListener("resize",fit);fit();
+if(window.claude&&claude.use){claude.use("sample").then(x=>sample=x).catch(()=>{});claude.use("downloads").then(x=>dls=x).catch(()=>{})}
+
+function addPage(src,w,h){
+  const hh=Math.round(W*h/w),cv=document.createElement("canvas");
+  cv.width=W*S;cv.height=hh*S;
+  const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+  if(src)ctx.drawImage(src,0,0,cv.width,cv.height);
+  const el=document.createElement("div");el.className="page";el.style.height=hh+"px";
+  el.appendChild(cv);stage.appendChild(el);
+  el.addEventListener("pointerdown",e=>{if(e.target===el||e.target===cv)select(null)});
+  pages.push({el,cv,h:hh});
+}
+function reset(){stage.innerHTML="";pages=[];sel=null;fields=[];$("fields").innerHTML="";$("auto").hidden=true;$("st").textContent=""}
+$("blank").onclick=()=>{reset();addPage(null,595,842)};
+$("file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;reset();
+  try{
+    if(f.type==="application/pdf"||/\.pdf$/i.test(f.name)){
+      const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+      for(let i=1;i<=pdf.numPages;i++){
+        const p=await pdf.getPage(i),b=p.getViewport({scale:1}),vp=p.getViewport({scale:W*S/b.width});
+        const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;
+        await p.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+        addPage(c,c.width,c.height);
+      }
+    }else{
+      const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+      addPage(img,img.naturalWidth,img.naturalHeight);
+    }
+  }catch(err){alert("เปิดไฟล์ไม่สำเร็จ ลองไฟล์อื่นดูนะ")}
+  e.target.value="";
+};
+
+function select(it){
+  if(sel)sel.classList.remove("sel");
+  sel=it;if(!it)return;
+  it.classList.add("sel");
+  if(it.classList.contains("t")){$("font").value=it.dataset.font;$("size").value=it.dataset.size;$("color").value=it.dataset.color}
+}
+function styleT(it){
+  const d=it.dataset;
+  it.style.fontFamily=stack(d.font);it.style.fontSize=d.size+"px";
+  it.style.color=d.color;it.style.fontWeight=d.bold==="1"?"700":"400";
+}
+function newItem(pg,type,o={}){
+  const it=document.createElement("div");it.className="it "+type;
+  it.style.left=(o.x??60)+"px";it.style.top=(o.y??60+pg.querySelectorAll(".it").length*8)+"px";
+  const h=document.createElement("div");h.className="h";h.textContent="✥";it.appendChild(h);
+  if(type==="t"){
+    const d=it.dataset;d.font=o.font||$("font").value;d.size=o.size||$("size").value;d.color=o.color||$("color").value;d.bold="0";
+    const tx=document.createElement("span");tx.contentEditable="true";tx.textContent=o.text??"พิมพ์ข้อความที่นี่";
+    tx.style.outline="none";it.appendChild(tx);styleT(it);
+    tx.addEventListener("focus",()=>select(it));
+    if(o.text===undefined)setTimeout(()=>{tx.focus();document.execCommand("selectAll")},0);
+  }else{it.style.width="200px";it.style.height="26px"}
+  it.addEventListener("pointerdown",e=>{if(e.target!==h)select(it)});
+  h.addEventListener("pointerdown",e=>{
+    e.preventDefault();select(it);h.setPointerCapture(e.pointerId);
+    const sx=e.clientX,sy=e.clientY,ox=it.offsetLeft,oy=it.offsetTop;
+    h.onpointermove=m=>{it.style.left=ox+(m.clientX-sx)/zoom+"px";it.style.top=oy+(m.clientY-sy)/zoom+"px"};
+    h.onpointerup=()=>{h.onpointermove=null};
+  });
+  pg.appendChild(it);return it;
+}
+function mk(type){
+  if(!pages.length)$("blank").click();
+  const it=newItem((sel&&sel.parentNode)||pages[0].el,type);select(it);
+}
+function upd(k,v){if(sel&&sel.classList.contains("t")){sel.dataset[k]=v;styleT(sel)}}
+$("addT").onclick=()=>mk("t");$("addC").onclick=()=>mk("c");
+$("font").onchange=e=>upd("font",e.target.value);
+$("size").oninput=e=>upd("size",e.target.value||16);
+$("color").oninput=e=>upd("color",e.target.value);
+$("bold").onclick=()=>{if(sel&&sel.dataset.bold!==undefined)upd("bold",sel.dataset.bold==="1"?"0":"1")};
+$("del").onclick=()=>{if(sel){sel.remove();sel=null}};
+$("all").onclick=()=>{document.querySelectorAll(".it[data-kind=text]").forEach(it=>{
+  it.dataset.font=$("font").value;it.dataset.size=$("size").value;it.dataset.color=$("color").value;styleT(it);
+  recenter(it)})};
+
+/* ---------- AI auto-fill ---------- */
+function recenter(it){const f=it._f;if(f&&f.type==="text")it.style.top=f.y/1000*pages[f.page].h-(it.offsetHeight/2)+"px"}
+function setField(f,v){
+  f.val=v;if(v&&f.row)f.row.classList.remove("none");
+  const pg=pages[f.page];if(!pg)return;
+  if(f.type==="check"){
+    if(!f.it){f.it=newItem(pg.el,"t",{x:f.x/1000*W-9,y:f.y/1000*pg.h-12,text:"✔",font:"Arial",size:18,color:"#000"});f.it._f=f}
+    f.it.style.display=v?"":"none";return;
+  }
+  if(!f.it){
+    f.it=newItem(pg.el,"t",{x:f.x/1000*W,y:0,text:""});f.it.dataset.kind="text";f.it._f=f;
+  }
+  f.it.querySelector("span").textContent=v||"";
+  f.it.style.display=v?"":"none";
+  if(v)recenter(f.it);
+}
+function renderFields(){
+  const box=$("fields");box.innerHTML="";
+  fields.forEach(f=>{
+    const d=document.createElement("div");d.className="f"+(f.type==="check"?" ck":"");
+    const l=document.createElement("label");l.textContent=f.label;
+    const i=document.createElement("input");
+    if(f.type==="check"){i.type="checkbox";i.onchange=()=>setField(f,i.checked);d.append(i,l)}
+    else{i.type="text";i.oninput=()=>setField(f,i.value);d.append(l,i)}
+    const x=document.createElement("button");x.className="x";x.textContent="✕";x.title="ลบช่องนี้";
+    x.onclick=()=>{if(f.it)f.it.remove();fields=fields.filter(g=>g!==f);d.remove()};
+    d.appendChild(x);f.inp=i;f.row=d;box.appendChild(d);
+  });
+}
+function toCanvas(cv,w){const c=document.createElement("canvas");c.width=w;c.height=Math.round(cv.height*w/cv.width);c.getContext("2d").drawImage(cv,0,0,c.width,c.height);return c}
+const errMsg=e=>({not_granted:"ยังไม่ได้อนุญาตให้ใช้ Claude",rate_limited:"ใช้ถี่เกินไป รอสักครู่แล้วลองใหม่",images_unavailable:"หน้านี้ส่งรูปให้ AI ไม่ได้",unauthorized:"รหัสเข้าใช้งานไม่ถูกต้อง"}[e&&e.code]||"AI ทำงานไม่สำเร็จ ลองอีกครั้งนะ");
+function parseJ(t){t=t.replace(/```json|```/g,"").trim();const k=[t.indexOf("["),t.indexOf("{")].filter(i=>i>=0);return JSON.parse(t.slice(Math.min(...k)))}
+async function callApi(prompt,cvs,code){
+  const h={"content-type":"application/json"};if(code)h["x-access-code"]=code;
+  const r=await fetch("/api/ai",{method:"POST",headers:h,body:JSON.stringify({prompt,images:(cvs||[]).slice(0,5).map(c=>toCanvas(c,1200).toDataURL("image/jpeg",.85).split(",")[1])})});
+  if(r.status===401){
+    const c=window.prompt("ใส่รหัสเข้าใช้งาน");if(!c)throw{code:"unauthorized"};
+    try{localStorage.setItem("gee_code",c)}catch(e){}
+    return callApi(prompt,cvs,c);
+  }
+  if(!r.ok)throw{code:"http_"+r.status};
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf="",out="";
+  for(;;){
+    const {done,value}=await rd.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});const ls=buf.split("\n");buf=ls.pop();
+    for(const ln of ls){if(!ln.startsWith("data:"))continue;
+      try{const j=JSON.parse(ln.slice(5));
+        if(j.type==="content_block_delta"&&j.delta&&j.delta.type==="text_delta")out+=j.delta.text;
+        if(j.type==="error")throw{code:"api_error"}}catch(e){if(e.code)throw e}}
+  }
+  return parseJ(out);
+}
+async function ask(prompt,cvs,quick){
+  if(sample){
+    const o={modelTier:quick?"quick":"default"};
+    if(cvs&&cvs.length){
+      const lim=await sample.limits();if(!lim.images)throw{code:"images_unavailable"};
+      o.images=await Promise.all(cvs.slice(0,lim.images.maxCount).map(c=>new Promise(r=>toCanvas(c,1200).toBlob(r,"image/jpeg",.85))));
+    }
+    return sample.json(prompt,o);
+  }
+  let code=null;try{code=localStorage.getItem("gee_code")}catch(e){}
+  return callApi(prompt,cvs,code);
+}
+
+$("scan").onclick=async()=>{
+  if(!pages.length){$("st").textContent="เปิดเอกสารก่อนนะ";return}
+  $("scan").disabled=true;$("st").textContent="AI กำลังอ่านเอกสาร…";
+  try{
+    const n=Math.min(pages.length,5);
+    const prompt=`ภาพที่แนบคือเอกสาร ${n} หน้า เรียงตามลำดับหน้า (หน้า 1 คือภาพแรก)
+หา "ช่องที่ผู้ใช้ต้องกรอก" ทุกช่อง ได้แก่ เส้นขีด/เส้นประให้เขียน ช่องว่าง วงเล็บว่าง และกล่องสี่เหลี่ยมสำหรับติ๊กถูก
+ตอบเป็น JSON array เท่านั้น ไม่มีข้อความอื่น แต่ละช่อง: {"label":"ชื่อช่องสั้นๆ ภาษาเดียวกับเอกสาร","type":"text" หรือ "check","page":เลขหน้าเริ่มที่1,"x":0-1000,"y":0-1000}
+พิกัด x,y เป็นสัดส่วน 0-1000 ของความกว้าง/ความสูงภาพหน้านั้น (ซ้ายบน=0,0) ตามตำแหน่งที่เห็นในภาพ
+- type text: x=จุดเริ่มต้นฝั่งซ้ายของเส้นที่ต้องเขียน, y=กึ่งกลางแนวตั้งของบรรทัดนั้น (ตัวอักษรที่กรอกจะวางตรงนี้)
+- type check: x,y=จุดกึ่งกลางของกล่องสี่เหลี่ยม
+เรียงตามลำดับการอ่าน ข้ามข้อความพิมพ์ปกติที่ไม่ต้องกรอก ถ้ามีหลายช่องติดกันให้แยกเป็นคนละช่อง`;
+    const res=await ask(prompt,pages.slice(0,n).map(p=>p.cv));
+    fields.forEach(f=>f.it&&f.it.remove());
+    fields=(Array.isArray(res)?res:[]).filter(r=>r&&r.label&&isFinite(r.x)&&isFinite(r.y)).map(r=>({
+      label:String(r.label),type:r.type==="check"?"check":"text",page:Math.max(0,(+r.page||1)-1),x:+r.x,y:+r.y,val:""}));
+    fields=fields.filter(f=>f.page<pages.length);
+    renderFields();$("auto").hidden=!fields.length;
+    $("st").textContent=fields.length?`เจอ ${fields.length} ช่อง ลบช่องที่ไม่ต้องใช้ด้วยปุ่ม ✕ ได้`:"ไม่พบช่องกรอก ลองไฟล์ที่ชัดกว่านี้";
+  }catch(e){$("st").textContent=errMsg(e)}
+  $("scan").disabled=false;
+};
+
+$("fill").onclick=async()=>{
+  const txt=$("free").value.trim();if(!txt||!fields.length)return;
+  $("fill").disabled=true;$("st").textContent="AI กำลังกรอกให้…";
+  try{
+    const list=fields.map((f,i)=>({id:i,label:f.label,type:f.type}));
+    const res=await ask(`ช่องในเอกสาร: ${JSON.stringify(list)}
+ข้อมูลจากผู้ใช้:
+${txt}
+
+ตรวจดูว่าแต่ละช่อง "มีข้อมูลในข้อความของผู้ใช้หรือไม่" แล้วแยกใส่เฉพาะช่องที่มีข้อมูล ตอบเป็น JSON object เท่านั้น คีย์คือ id ของช่อง ค่าคือข้อความ (type text) หรือ true/false (type check)
+ช่องไหนไม่มีข้อมูล ให้ข้าม (ไม่ต้องใส่คีย์นั้น) ห้ามเดาหรือแต่งข้อมูลเอง`,null,true);
+    let ok=0;
+    fields.forEach((f,i)=>{
+      const v=res&&res[i];
+      if(v===undefined||v===null||v===""||v===false){if(!f.val&&f.row)f.row.classList.add("none");return}
+      ok++;
+      if(f.type==="check"){f.inp.checked=!!v;setField(f,!!v)}
+      else{f.inp.value=String(v);setField(f,String(v))}
+    });
+    $("hideN").hidden=false;
+    $("st").textContent=`กรอก ${ok} ช่อง ส่วนอีก ${fields.length-ok} ช่องที่ไม่มีข้อมูลจะจางลง ลบด้วย ✕ หรือกดซ่อนได้`;
+  }catch(e){$("st").textContent=errMsg(e)}
+  $("fill").disabled=false;
+};
+$("hideN").onclick=()=>$("fields").classList.toggle("hide-none");
+
+/* ---------- export ---------- */
+$("dl").onclick=async()=>{
+  if(!pages.length){alert("ยังไม่มีเอกสาร");return}
+  select(null);$("dl").textContent="กำลังสร้าง…";
+  try{
+    const its=[...document.querySelectorAll(".it.t")].filter(i=>i.style.display!=="none");
+    const used=[...new Set(its.map(i=>i.dataset.font))];
+    await Promise.all(used.flatMap(f=>[document.fonts.load(`16px "${f}"`,"ก"),document.fonts.load(`bold 16px "${f}"`,"ก")]));
+    const {jsPDF}=window.jspdf;let pdf=null;
+    pages.forEach(p=>{
+      const c=document.createElement("canvas");c.width=p.cv.width;c.height=p.cv.height;
+      const x=c.getContext("2d");x.drawImage(p.cv,0,0);x.textBaseline="middle";
+      p.el.querySelectorAll(".it").forEach(it=>{
+        if(it.style.display==="none")return;
+        if(it.classList.contains("c")){x.fillStyle="#fff";x.fillRect(it.offsetLeft*S,it.offsetTop*S,it.offsetWidth*S,it.offsetHeight*S)}
+        else{
+          const d=it.dataset,sz=+d.size,lh=sz*1.3;
+          x.fillStyle=d.color;x.font=`${d.bold==="1"?"bold ":""}${sz*S}px ${stack(d.font)}`;
+          it.querySelector("span").innerText.split("\n").forEach((ln,k)=>
+            x.fillText(ln,(it.offsetLeft+2)*S,(it.offsetTop+2+(k+.5)*lh)*S));
+        }
+      });
+      const fmt=[W,p.h],o=p.h>W?"p":"l";
+      if(!pdf)pdf=new jsPDF({unit:"px",format:fmt,orientation:o,hotfixes:["px_scaling"]});else pdf.addPage(fmt,o);
+      pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",0,0,W,p.h);
+    });
+    if(dls)await dls.save({filename:"gee-solar-document.pdf",data:pdf.output("blob")});
+    else pdf.save("gee-solar-document.pdf");
+  }catch(e){if(!e||e.code!=="declined")alert("สร้าง PDF ไม่สำเร็จ")}
+  $("dl").textContent="⬇ ดาวน์โหลด PDF";
+};
+</script>
+</body>
+</html>
